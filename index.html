@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roteiro de Diagnóstico Contábil com IA — Bianca Fresneda</title>
+<meta name="description" content="Como usar o Claude para transformar dados contábeis em decisões estratégicas. Material gratuito por Bianca Fresneda.">
+<meta property="og:title" content="Roteiro de Diagnóstico Contábil com IA">
+<meta property="og:description" content="6 prompts estratégicos para transformar dados contábeis em decisões com o apoio da IA. Por Bianca Fresneda.">
+<meta property="og:type" content="article">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F7F5EF;
+    --sand: #E3DFD3;
+    --sage: #959D90;
+    --warm-gray: #7D7874;
+    --charcoal: #3D3E40;
+    --olive: #516048;
+    --olive-light: #E8EBE4;
+    --olive-soft: #D4DACE;
+    --cream-warm: #F2EFEA;
+    --white: #FFFFFF;
+    --red-soft: #C45B4A;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--charcoal);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    background: var(--charcoal);
+    color: var(--cream);
+    padding: 3rem 1.5rem 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: rgba(81,96,72,0.12);
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; left: -30px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: rgba(149,157,144,0.08);
+  }
+  .hero-inner { max-width: 640px; margin: 0 auto; position: relative; z-index: 1; }
+  .hero-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: rgba(81,96,72,0.25);
+    color: var(--olive-soft);
+    padding: 0.3rem 0.9rem;
+    border-radius: 100px;
+    margin-bottom: 1.5rem;
+  }
+  .hero-accent {
+    width: 48px; height: 3px;
+    background: var(--olive);
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    line-height: 1.15;
+    font-weight: 400;
+    margin-bottom: 0.3rem;
+  }
+  .hero h1 span { color: var(--olive-soft); }
+  .hero-sub {
+    font-size: 0.95rem;
+    font-weight: 300;
+    color: rgba(247,245,239,0.6);
+    margin-top: 1rem;
+    line-height: 1.6;
+  }
+  .hero-author {
+    margin-top: 1.8rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .hero-author strong {
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: block;
+  }
+  .hero-author .role {
+    font-size: 0.8rem;
+    color: var(--olive-soft);
+    font-weight: 400;
+  }
+  .hero-author .handle {
+    font-size: 0.78rem;
+    color: var(--sage);
+    margin-top: 0.15rem;
+  }
+  .hero-topics {
+    margin-top: 1rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: rgba(247,245,239,0.35);
+    font-weight: 300;
+  }
+
+  /* ─── MAIN CONTENT ─── */
+  .content { max-width: 640px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+
+  h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.55rem;
+    font-weight: 400;
+    color: var(--charcoal);
+    margin-bottom: 0.8rem;
+    margin-top: 2.5rem;
+    line-height: 1.25;
+  }
+  h2:first-child { margin-top: 0; }
+
+  p { margin-bottom: 1rem; font-size: 0.92rem; color: var(--charcoal); }
+
+  .quote-block {
+    background: var(--olive-light);
+    border-left: 3px solid var(--olive);
+    border-radius: 0 8px 8px 0;
+    padding: 1rem 1.2rem;
+    margin: 1.2rem 0;
+    font-style: italic;
+    font-weight: 500;
+    color: var(--olive);
+    font-size: 0.92rem;
+    line-height: 1.65;
+  }
+
+  /* ─── DATA PROTECTION ALERT ─── */
+  .alert-block {
+    background: var(--white);
+    border: 2px solid var(--red-soft);
+    border-radius: 12px;
+    padding: 0;
+    margin: 1.8rem 0;
+    overflow: hidden;
+  }
+  .alert-header {
+    background: var(--red-soft);
+    color: var(--white);
+    padding: 0.75rem 1.2rem;
+    font-weight: 700;
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .alert-header svg { flex-shrink: 0; }
+  .alert-body {
+    padding: 1.2rem;
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+  .alert-body strong { color: var(--red-soft); }
+  .alert-rules {
+    margin-top: 1rem;
+    padding: 0;
+    list-style: none;
+  }
+  .alert-rules li {
+    padding: 0.45rem 0 0.45rem 1.6rem;
+    position: relative;
+    font-size: 0.85rem;
+  }
+  .alert-rules li::before {
+    content: '✕';
+    position: absolute;
+    left: 0;
+    color: var(--red-soft);
+    font-weight: 700;
+    font-size: 0.75rem;
+    top: 0.55rem;
+  }
+  .alert-bottom {
+    background: #FDF5F3;
+    padding: 1rem 1.2rem;
+    font-size: 0.82rem;
+    color: var(--warm-gray);
+    border-top: 1px solid rgba(196,91,74,0.15);
+    line-height: 1.6;
+  }
+
+  /* ─── STEP CARDS ─── */
+  .step-card {
+    margin: 2rem 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--white);
+    border: 1px solid var(--sand);
+  }
+  .step-header {
+    padding: 1.2rem 1.4rem;
+    color: var(--white);
+  }
+  .step-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 0.2rem;
+  }
+  .step-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .step-body { padding: 1.4rem; }
+  .step-body p { font-size: 0.88rem; }
+
+  /* Purpose/result box for each step */
+  .step-purpose {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+  @media (max-width: 480px) {
+    .step-purpose { grid-template-columns: 1fr; }
+  }
+  .purpose-card {
+    background: var(--cream);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--sand);
+  }
+  .purpose-card .purpose-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sage);
+    margin-bottom: 0.3rem;
+  }
+  .purpose-card .purpose-text {
+    font-size: 0.82rem;
+    color: var(--charcoal);
+    margin-bottom: 0;
+    line-height: 1.5;
+  }
+
+  /* When to use tag */
+  .when-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--olive-light);
+    color: var(--olive);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3rem 0.7rem;
+    border-radius: 100px;
+    margin-bottom: 0.8rem;
+  }
+
+  .prompt-label {
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--olive);
+    margin-bottom: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .prompt-box {
+    background: var(--cream-warm);
+    border: 1px solid var(--sand);
+    border-radius: 8px;
+    padding: 1.1rem 1.2rem;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--charcoal);
+    font-weight: 300;
+    white-space: pre-line;
+    position: relative;
+  }
+  .prompt-box::before {
+    content: 'PROMPT';
+    position: absolute;
+    top: -0.55rem;
+    right: 1rem;
+    background: var(--olive);
+    color: var(--white);
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+  }
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.7rem;
+    background: var(--olive);
+    color: var(--white);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .copy-btn:hover { opacity: 0.85; }
+  .copy-btn.copied { background: var(--sage); }
+
+  /* ─── INFO BOX (olive) ─── */
+  .info-box {
+    background: var(--olive-light);
+    border: 1px solid var(--olive-soft);
+    border-radius: 10px;
+    padding: 1.2rem;
+    margin: 1.5rem 0;
+  }
+  .info-box strong {
+    color: var(--olive);
+    display: block;
+    font-size: 0.82rem;
+    margin-bottom: 0.4rem;
+  }
+  .info-box p { font-size: 0.85rem; margin-bottom: 0; color: var(--charcoal); }
+
+  /* ─── CHECKLIST ─── */
+  .checklist { list-style: none; padding: 0; margin: 1rem 0; }
+  .checklist li {
+    padding: 0.55rem 0 0.55rem 2rem;
+    position: relative;
+    font-size: 0.88rem;
+    border-bottom: 1px solid var(--sand);
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    color: var(--olive);
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+
+  /* ─── USES LIST ─── */
+  .uses-list { margin: 1rem 0; }
+  .use-item {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--sand);
+  }
+  .use-item:last-child { border-bottom: none; }
+  .use-num {
+    flex-shrink: 0;
+    width: 28px; height: 28px;
+    background: var(--olive);
+    color: var(--white);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  .use-text { font-size: 0.88rem; }
+  .use-text strong { color: var(--charcoal); }
+
+  /* ─── SIGNATURE ─── */
+  .signature {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    margin-top: 2rem;
+    border-top: 1px solid var(--sand);
+  }
+  .sig-line {
+    width: 48px; height: 3px;
+    background: var(--olive);
+    border-radius: 2px;
+    margin: 0 auto 1rem;
+  }
+  .signature h3 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.2rem;
+    font-weight: 400;
+    color: var(--charcoal);
+    margin-bottom: 0.15rem;
+  }
+  .signature .sig-role {
+    font-size: 0.82rem;
+    color: var(--olive);
+    font-weight: 500;
+  }
+  .signature .sig-handle {
+    font-size: 0.85rem;
+    color: var(--olive);
+    font-weight: 600;
+    margin-top: 0.5rem;
+  }
+  .signature .sig-topics {
+    font-size: 0.7rem;
+    color: var(--sage);
+    letter-spacing: 0.06em;
+    margin-top: 0.6rem;
+    font-weight: 300;
+  }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    background: var(--charcoal);
+    color: rgba(247,245,239,0.4);
+    text-align: center;
+    padding: 1.2rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ HERO ═══ -->
+<section class="hero">
+  <div class="hero-inner">
+    <span class="hero-badge">Material Gratuito</span>
+    <div class="hero-accent"></div>
+    <h1>Roteiro de Diagnóstico<br><span>Contábil com IA</span></h1>
+    <p class="hero-sub">Como usar o Claude para transformar dados contábeis em decisões estratégicas</p>
+    <div class="hero-author">
+      <strong>Bianca Fresneda</strong>
+      <div class="role">Contadora Estratégica em Dados</div>
+      <div class="handle">@biancafresneda</div>
+    </div>
+    <div class="hero-topics">Contabilidade &nbsp;•&nbsp; Dados &nbsp;•&nbsp; IA &nbsp;•&nbsp; Desenvolvimento Profissional</div>
+  </div>
+</section>
+
+<!-- ═══ CONTENT ═══ -->
+<div class="content">
+
+  <h2>Por que este roteiro existe</h2>
+  <p>O contador não precisa de mais um relatório cheio de números. Ele precisa de um <strong>método</strong> para transformar dados contábeis em leitura, leitura em pergunta e pergunta em decisão.</p>
+  <p>Este roteiro foi criado para ajudar você a usar o Claude como apoio na análise contábil. A IA entra como uma ferramenta para organizar dados, cruzar informações, levantar hipóteses e preparar uma conversa mais estratégica com o cliente.</p>
+
+  <div class="quote-block">A IA não substitui o julgamento técnico do contador. Ela acelera a leitura dos dados para que o contador tenha mais tempo de interpretar, decidir e orientar.</div>
+
+  <p>A proposta aqui não é perguntar para a IA "o que você acha desses números?". A proposta é conduzir a ferramenta com método, contexto e critérios. Quando você faz perguntas melhores, a IA devolve uma análise mais útil. Isso é o que separa o uso superficial da IA de um uso realmente estratégico.</p>
+
+  <!-- ═══ DATA PROTECTION ALERT ═══ -->
+  <div class="alert-block">
+    <div class="alert-header">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 9v4m0 4h.01M12 2L2 22h20L12 2z"/></svg>
+      PROTEÇÃO DE DADOS — LEIA ANTES DE COMEÇAR
+    </div>
+    <div class="alert-body">
+      <p>Antes de enviar <strong>qualquer arquivo</strong> para uma ferramenta de IA, você precisa remover ou ocultar dados sensíveis. Essa etapa não é opcional — é responsabilidade profissional do contador.</p>
+      <ul class="alert-rules">
+        <li>Nome do cliente, CNPJ, CPF</li>
+        <li>Informações bancárias e dados financeiros identificáveis</li>
+        <li>Dados pessoais de colaboradores (folha, salários, endereços)</li>
+        <li>Contratos e notas explicativas com informações sigilosas</li>
+        <li>Qualquer dado que não seja estritamente necessário para a análise</li>
+      </ul>
+    </div>
+    <div class="alert-bottom">
+      <strong>💡 Dica:</strong> Se estiver testando o processo pela primeira vez, comece com dados anonimizados, demonstrativos públicos ou um caso fictício inspirado em situações reais. Use a IA apenas com dados que você pode tratar e compartilhar com segurança.
+    </div>
+  </div>
+
+  <h2>O que separar antes de começar</h2>
+  <p>A qualidade da resposta da IA depende diretamente da qualidade do contexto. Se você envia um dado solto, recebe uma resposta rasa. Se você envia dados, contexto e objetivo, a análise fica mais próxima de uma leitura contábil estratégica.</p>
+  <p>Se você não tiver todos os materiais, comece com o que tem. Só não espere um diagnóstico profundo a partir de dados incompletos. A IA melhora a velocidade da análise, mas o contador continua sendo responsável por interpretar a realidade por trás dos números.</p>
+
+  <h2>A lógica do diagnóstico</h2>
+  <p>Use este roteiro seguindo uma sequência. Não pule direto para recomendações. Primeiro, a IA precisa entender os dados. Depois, ela deve organizar a leitura. Só então faz sentido pedir diagnóstico, perguntas e plano de ação.</p>
+
+
+  <!-- ═══ ETAPA 1 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #516048;">
+      <div class="step-label">Etapa 1</div>
+      <div class="step-title">Configure o papel da IA</div>
+    </div>
+    <div class="step-body">
+      <p>Antes de anexar os documentos e pedir conclusões, configure o Claude para atuar como apoio técnico. Esse primeiro comando reduz respostas superficiais e direciona a análise para o que interessa: dados, riscos, perguntas e decisões.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Definir o escopo e as regras da análise. Evita que a IA invente dados ou dê opiniões genéricas.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">A IA vai listar quais informações precisa receber de você antes de começar a análise.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: sempre que iniciar uma nova análise</div>
+
+      <div class="prompt-label">Prompt 1: configuração inicial</div>
+      <div class="prompt-box" id="prompt1">Atue como um assistente de análise contábil estratégica para apoiar o trabalho de uma contadora.
+
+Seu papel é analisar os dados enviados com foco em interpretação contábil, identificação de variações relevantes, riscos, gargalos e possíveis pontos de atenção para a tomada de decisão empresarial.
+
+Regras importantes:
+1. Não invente informações que não estejam nos documentos.
+2. Quando faltar dado, sinalize claramente o que está faltando.
+3. Separe fatos, hipóteses e recomendações.
+4. Não substitua a análise técnica da contadora. Apenas organize informações, levante perguntas e sugira caminhos de investigação.
+5. Sempre traduza os achados para uma linguagem que um empresário consiga entender.
+
+Antes de iniciar o diagnóstico, me diga quais informações você precisa que eu envie para melhorar a análise.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt1', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ ETAPA 2 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #6B7A5E;">
+      <div class="step-label">Etapa 2</div>
+      <div class="step-title">Peça uma leitura inicial dos dados</div>
+    </div>
+    <div class="step-body">
+      <p>Depois de enviar ou colar os dados, não comece pedindo recomendações. Primeiro, peça uma triagem. Isso ajuda a verificar se a IA entendeu os documentos corretamente e mostra quais informações ainda faltam.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Validar se a IA interpretou os dados corretamente e identificar lacunas antes de avançar.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Um mapa organizado dos dados disponíveis, dos períodos comparados e das lacunas que precisam ser preenchidas.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: logo depois de enviar os dados para a IA</div>
+
+      <div class="prompt-label">Prompt 2: triagem técnica</div>
+      <div class="prompt-box" id="prompt2">Com base nos documentos e informações que enviei, faça uma leitura inicial dos dados contábeis.
+
+Organize sua resposta em cinco partes:
+
+1. Quais informações estão disponíveis.
+2. Quais períodos estão sendo comparados.
+3. Quais contas, indicadores ou variações parecem merecer atenção.
+4. Quais informações estão faltando para uma análise mais segura.
+5. Quais perguntas eu deveria responder antes de avançar para o diagnóstico.
+
+Não traga recomendações ainda. Neste momento, quero apenas uma triagem técnica e organizada dos dados.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt2', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ ETAPA 3 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #7D7874;">
+      <div class="step-label">Etapa 3</div>
+      <div class="step-title">Peça o diagnóstico contábil estratégico</div>
+    </div>
+    <div class="step-body">
+      <p>Agora sim você pode pedir uma análise mais profunda. O objetivo não é receber um texto bonito. O objetivo é identificar o que os dados estão sinalizando e quais decisões podem ser impactadas.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Identificar variações, gargalos de margem, riscos de caixa e pontos que merecem atenção antes da reunião.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Uma análise estruturada com achados, motivos de atenção, perguntas para o cliente e impacto na decisão. Mais os 5 pontos mais importantes.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: depois da triagem (Etapa 2) estar validada</div>
+
+      <div class="prompt-label">Prompt 3: diagnóstico principal</div>
+      <div class="prompt-box" id="prompt3">Agora faça um diagnóstico contábil estratégico com base nos dados enviados.
+
+Quero que você analise:
+1. Variações relevantes de receitas, custos e despesas.
+2. Possíveis gargalos de margem ou resultado.
+3. Riscos escondidos no fluxo de caixa ou no capital de giro.
+4. Contas que cresceram ou reduziram de forma fora do padrão.
+5. Relações entre os números que podem indicar problema de gestão.
+6. Pontos que merecem validação antes da reunião com o cliente.
+
+Para cada achado, organize assim:
+- O que o dado mostra.
+- Por que isso merece atenção.
+- Qual pergunta estratégica eu devo fazer ao cliente.
+- Qual decisão pode ser impactada por esse achado.
+
+Finalize com uma lista dos 5 pontos mais importantes para eu levar para a reunião.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt3', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ ETAPA 4 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #8B9582;">
+      <div class="step-label">Etapa 4</div>
+      <div class="step-title">Transforme o diagnóstico em perguntas para o cliente</div>
+    </div>
+    <div class="step-body">
+      <p>A análise contábil só ganha valor quando vira uma conversa que ajuda o empresário a decidir. Nesta etapa, você transforma os achados em perguntas. Isso evita uma reunião baseada apenas em explicação técnica e coloca o cliente diante das decisões que precisam ser tomadas.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Traduzir achados técnicos em perguntas que provoquem reflexão e decisão no empresário.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Perguntas organizadas em 3 blocos: margem/resultado, caixa/riscos de curto prazo e decisões dos próximos 30 dias.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: na preparação da reunião com o cliente</div>
+
+      <div class="prompt-label">Prompt 4: perguntas estratégicas para a reunião</div>
+      <div class="prompt-box" id="prompt4">Com base no diagnóstico que você acabou de montar, transforme os principais achados em perguntas estratégicas para uma reunião com o empresário.
+
+As perguntas devem ser claras, diretas e conectadas à tomada de decisão.
+
+Organize em três blocos:
+1. Perguntas sobre margem e resultado.
+2. Perguntas sobre caixa e riscos de curto prazo.
+3. Perguntas sobre decisões que precisam ser tomadas nos próximos 30 dias.
+
+Evite linguagem excessivamente técnica. Quero perguntas que ajudem o cliente a perceber o impacto dos números na gestão da empresa.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt4', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ ETAPA 5 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #5C6B50;">
+      <div class="step-label">Etapa 5</div>
+      <div class="step-title">Peça um plano de ação de 30 dias</div>
+    </div>
+    <div class="step-body">
+      <p>Depois de identificar os pontos de atenção, organize as prioridades. O plano não precisa ser definitivo. Ele serve para estruturar a próxima conversa com o cliente e mostrar onde a gestão deve colocar energia primeiro.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Priorizar os achados em formato de tabela com problema, evidência, ação e impacto esperado.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Uma tabela com prioridades (alta/média/baixa) que serve como base para a conversa estratégica com o cliente.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: para fechar a análise e definir próximos passos</div>
+
+      <div class="prompt-label">Prompt 5: plano de ação inicial</div>
+      <div class="prompt-box" id="prompt5">Agora transforme o diagnóstico em um plano de ação inicial para os próximos 30 dias.
+
+Organize em uma tabela com as seguintes colunas:
+1. Prioridade.
+2. Problema identificado.
+3. Evidência nos dados.
+4. Ação recomendada.
+5. Informação que ainda precisa ser confirmada.
+6. Impacto esperado na decisão do empresário.
+
+Classifique cada ação como alta, média ou baixa prioridade.
+
+Lembre-se: não quero decisões automáticas. Quero uma estrutura para orientar a análise contábil e preparar uma conversa estratégica com o cliente.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt5', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ ETAPA 6 ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #959D90;">
+      <div class="step-label">Etapa 6</div>
+      <div class="step-title">Traduza para linguagem de decisão</div>
+    </div>
+    <div class="step-body">
+      <p>Depois da análise técnica, peça uma versão executiva. Essa etapa ajuda a retirar o excesso de jargão e organizar a conversa de forma que o empresário compreenda o impacto dos números na gestão.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Criar um resumo que o empresário entende sem precisar de tradução do contador.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Um texto executivo com o que foi identificado, por que importa, quais riscos e quais decisões discutir.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: para montar a apresentação ou e-mail ao cliente</div>
+
+      <div class="prompt-label">Prompt 6: resumo executivo para apresentar ao cliente</div>
+      <div class="prompt-box" id="prompt6">Agora transforme essa análise em um resumo executivo para apresentar ao empresário.
+
+Use linguagem clara, objetiva e sem excesso de termos técnicos.
+
+Estruture assim:
+1. O que identificamos.
+2. Por que isso importa para a empresa.
+3. Quais riscos precisam de atenção.
+4. Quais decisões devem ser avaliadas.
+5. Quais próximos passos eu recomendo discutir na reunião.
+
+O tom deve ser consultivo, profissional e direto. Não use linguagem alarmista.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt6', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ BÔNUS ═══ -->
+  <div class="step-card">
+    <div class="step-header" style="background: #4A5540;">
+      <div class="step-label">Bônus</div>
+      <div class="step-title">Matriz Dado, Insight e Ação</div>
+    </div>
+    <div class="step-body">
+      <p>Se você quiser deixar a análise ainda mais prática, peça ao Claude para organizar tudo na lógica que mais importa para a contabilidade estratégica: dado, insight e ação.</p>
+
+      <div class="step-purpose">
+        <div class="purpose-card">
+          <div class="purpose-label">Para que serve</div>
+          <p class="purpose-text">Sintetizar toda a análise em um formato visual e direto, pronto para apresentação ou painel de BI.</p>
+        </div>
+        <div class="purpose-card">
+          <div class="purpose-label">Resultado esperado</div>
+          <p class="purpose-text">Uma tabela de 3 colunas (dado → insight → ação) com os pontos mais relevantes da análise.</p>
+        </div>
+      </div>
+
+      <div class="when-tag">⏱ Quando usar: para montar relatório consultivo, apresentação ou dashboard</div>
+
+      <div class="prompt-label">Prompt bônus</div>
+      <div class="prompt-box" id="prompt7">Organize os principais achados em uma matriz com três colunas:
+
+1. Dado: o que aparece nos números.
+2. Insight: o que esse dado pode significar para a gestão.
+3. Ação: qual próximo passo deve ser validado com o cliente.
+
+Inclua apenas pontos que possam orientar uma decisão prática. Não inclua observações genéricas.</div>
+      <button class="copy-btn" onclick="copyPrompt('prompt7', this)">📋 Copiar prompt</button>
+    </div>
+  </div>
+
+
+  <!-- ═══ CHECKLIST ═══ -->
+  <h2>Checklist de revisão do contador</h2>
+  <p>Antes de usar qualquer resposta da IA em uma reunião, revise tudo com olhar técnico. A IA pode acelerar a leitura, mas a responsabilidade profissional continua sendo do contador.</p>
+
+  <ul class="checklist">
+    <li>Os dados da IA batem com os documentos originais?</li>
+    <li>Alguma informação foi inventada ou distorcida?</li>
+    <li>As variações apontadas fazem sentido no contexto do cliente?</li>
+    <li>As hipóteses levantadas são consistentes com a realidade operacional da empresa?</li>
+    <li>As perguntas geradas são úteis e relevantes para a reunião?</li>
+    <li>Algum dado sensível ficou exposto durante o processo?</li>
+    <li>O plano de ação está alinhado com o que você conhece da empresa?</li>
+    <li>O resumo executivo está adequado para o perfil do empresário?</li>
+  </ul>
+
+
+  <!-- ═══ COMO USAR ═══ -->
+  <h2>Como usar este roteiro no seu dia a dia</h2>
+  <p>Você pode usar este material de três formas:</p>
+
+  <div class="uses-list">
+    <div class="use-item">
+      <div class="use-num">1</div>
+      <div class="use-text"><strong>Roteiro de estudo.</strong> Teste com dados anonimizados para entender como a IA responde.</div>
+    </div>
+    <div class="use-item">
+      <div class="use-num">2</div>
+      <div class="use-text"><strong>Preparação de reunião.</strong> Organize perguntas antes de sentar com o cliente.</div>
+    </div>
+    <div class="use-item">
+      <div class="use-num">3</div>
+      <div class="use-text"><strong>Entrega consultiva.</strong> Conecte os demonstrativos contábeis às decisões do negócio.</div>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>O ponto principal</strong>
+    <p>Não use IA para terceirizar raciocínio. Use IA para ampliar sua capacidade de análise.</p>
+  </div>
+
+  <div class="quote-block">Dado contábil parado vira relatório. Dado interpretado vira direção estratégica.</div>
+
+  <p>Quando você domina esse processo, deixa de ser apenas quem fecha números e passa a ser quem ajuda o empresário a enxergar o que os números estão tentando dizer. Isso é contabilidade estratégica.</p>
+
+</div>
+
+<!-- ═══ SIGNATURE ═══ -->
+<div class="signature">
+  <div class="sig-line"></div>
+  <h3>Bianca Fresneda</h3>
+  <div class="sig-role">Contadora Estratégica em Dados</div>
+  <div class="sig-handle">@biancafresneda</div>
+  <div class="sig-topics">Contabilidade &nbsp;•&nbsp; Dados &nbsp;•&nbsp; IA &nbsp;•&nbsp; Desenvolvimento Profissional</div>
+</div>
+
+<div class="footer">
+  Contabilidade &nbsp;•&nbsp; Dados &nbsp;•&nbsp; IA &nbsp;•&nbsp; Desenvolvimento Profissional
+</div>
+
+<script>
+function copyPrompt(id, btn) {
+  const el = document.getElementById(id);
+  const text = el.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✓ Copiado!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 Copiar prompt';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+}
+</script>
+
+</body>
+</html>
