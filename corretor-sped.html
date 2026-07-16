@@ -342,7 +342,9 @@
   </div>
 
   <div class="scope-note">
-    <strong>O que esta ferramenta cobre hoje (fase 1):</strong> validação estrutural dos arquivos (blocos, registros de abertura/encerramento, totalizadores do bloco 9), verificação de códigos (CFOP, CST ICMS, CST PIS/COFINS, datas, CNPJ), e cruzamento entre EFD ICMS/IPI e EFD Contribuições (período, CNPJ e valores em comum). Ela <strong>não substitui</strong> a revisão técnica do contador nem cobre 100% das regras da Receita Federal — trate o resultado como um apontamento para investigação, não como um laudo definitivo.
+    <strong>O que esta ferramenta cobre hoje (fase 1):</strong> validação estrutural dos arquivos (blocos, registros de abertura/encerramento, totalizadores do bloco 9), verificação de códigos (CFOP, CST ICMS/CSOSN, CST PIS/COFINS, datas, dígito verificador do CNPJ), conferência das fórmulas de apuração (E110 do ICMS e M200/M210 do PIS/COFINS) e cruzamento entre EFD ICMS/IPI e EFD Contribuições (período, CNPJ e valor de notas fiscais em comum, pela chave de acesso). Ela <strong>não substitui</strong> a revisão técnica do contador nem cobre 100% das regras da Receita Federal — trate o resultado como um apontamento para investigação, não como um laudo definitivo.
+    <br><br>
+    <strong>Transparência sobre a fonte do leiaute:</strong> as posições de campo usadas aqui foram reconstruídas a partir de bibliotecas técnicas de código aberto e de documentação de fornecedores de ERP, cruzadas entre si — não foi possível, neste momento, confirmar cada posição linha a linha contra o PDF oficial da Receita Federal. Antes de reenviar qualquer arquivo corrigido por esta ferramenta, confira o resultado com atenção.
   </div>
 
   <h2>1. Envie os arquivos</h2>
@@ -490,7 +492,7 @@ function validateStructure(parsed) {
       const declarado = parseInt(closeLine.fields[1], 10);
       if (!isNaN(declarado) && declarado !== qtdReal) {
         findings.push(mkFinding('erro', `Bloco ${letter}: quantidade de linhas não confere`, `O registro ${closeReg} declara ${declarado} linha(s) no bloco, mas foram encontradas ${qtdReal}.`, closeLine, parsed.fileLabel, {
-          fix: { type: 'set-field', reg: closeReg, index: 1, value: String(qtdReal), occurrence: 0 }
+          fix: { type: 'set-field', reg: closeReg, index: 1, value: String(qtdReal) }
         }));
       }
     }
@@ -597,6 +599,291 @@ function readFileAsText(file) {
 }
 
 /* ══════════════════════════════════════════════════════════════
+   VALIDAÇÃO DE CAMPOS POR REGISTRO (0000, C100/C170/C190, M200/M210, E110)
+
+   Posições de campo confirmadas cruzando bibliotecas open-source que
+   implementam o Guia Prático campo a campo (nfephp-org/sped-efd,
+   sped-br/python-sped para EFD ICMS/IPI; akretion/sped-extractor, que
+   extrai as tabelas diretamente do PDF oficial via camelot-py, para
+   EFD Contribuições). Não foi possível confirmar linha a linha contra
+   o PDF oficial nesta sessão (bloqueio de rede do ambiente para
+   sped.rfb.gov.br) — trate divergências apontadas aqui como indício
+   para investigação, não como certeza absoluta.
+   ══════════════════════════════════════════════════════════════ */
+
+function fv(line, pos) { return line.fields[pos - 1]; }
+
+function parseSpedNumber(s) {
+  if (s === undefined || s === null || s === '') return null;
+  const n = parseFloat(String(s).replace(',', '.'));
+  return isNaN(n) ? null : n;
+}
+
+function approxEqual(a, b, tol) {
+  if (a === null || b === null) return true;
+  return Math.abs(a - b) <= (tol === undefined ? 0.02 : tol);
+}
+
+function fmtSped(n) { return n.toFixed(2).replace('.', ','); }
+
+function isCstIcmsOuCsosnValido(codigo) {
+  if (!/^\d{3}$/.test(codigo)) return false;
+  if (CSOSN_VALIDOS.includes(codigo)) return true;
+  const origem = codigo[0];
+  const tributacao = codigo.slice(1);
+  return '012345678'.includes(origem) && CST_ICMS_VALIDOS.includes(tributacao);
+}
+
+// Agrupa os registros filhos (C170, C190) sob o C100 pai mais próximo, na ordem do arquivo.
+function linkFilhosDeC100(parsed, regsFilhos) {
+  const grupos = [];
+  let atual = null;
+  parsed.lines.forEach(line => {
+    if (line.reg === 'C100') {
+      atual = { c100: line, filhos: {} };
+      regsFilhos.forEach(r => atual.filhos[r] = []);
+      grupos.push(atual);
+    } else if (atual && regsFilhos.includes(line.reg)) {
+      atual.filhos[line.reg].push(line);
+    }
+  });
+  return grupos;
+}
+
+function validateRegistro0000(parsed, fileType) {
+  const findings = [];
+  const reg0000 = (parsed.byReg.get('0000') || [])[0];
+  if (!reg0000) return findings;
+
+  // 0000 tem leiaute diferente entre os dois SPEDs: o da EFD Contribuições
+  // não tem IE/IM/CPF e os campos ficam deslocados em relação ao ICMS/IPI.
+  const pos = fileType === 'icms'
+    ? { dtIni: 4, dtFin: 5, cnpj: 7 }
+    : { dtIni: 6, dtFin: 7, cnpj: 9 };
+
+  const dtIni = fv(reg0000, pos.dtIni);
+  const dtFin = fv(reg0000, pos.dtFin);
+  if (dtIni && !isDataValida(dtIni)) {
+    findings.push(mkFinding('erro', 'Data inicial do período inválida', `O campo DT_INI do registro 0000 ("${dtIni}") não é uma data válida no formato ddmmaaaa.`, reg0000, parsed.fileLabel));
+  }
+  if (dtFin && !isDataValida(dtFin)) {
+    findings.push(mkFinding('erro', 'Data final do período inválida', `O campo DT_FIN do registro 0000 ("${dtFin}") não é uma data válida no formato ddmmaaaa.`, reg0000, parsed.fileLabel));
+  }
+  if (dtIni && dtFin && isDataValida(dtIni) && isDataValida(dtFin)) {
+    const toDate = d => new Date(+d.slice(4,8), +d.slice(2,4) - 1, +d.slice(0,2));
+    if (toDate(dtIni) > toDate(dtFin)) {
+      findings.push(mkFinding('erro', 'Período de apuração invertido', `DT_INI (${dtIni}) é posterior a DT_FIN (${dtFin}) no registro 0000.`, reg0000, parsed.fileLabel));
+    }
+  }
+
+  const cnpj = fv(reg0000, pos.cnpj);
+  if (cnpj && /^\d{14}$/.test(cnpj) && !isCnpjValido(cnpj)) {
+    findings.push(mkFinding('erro', 'CNPJ com dígito verificador inválido', `O CNPJ "${cnpj}" informado no registro 0000 não passa na validação do dígito verificador. Confirme se não há erro de digitação.`, reg0000, parsed.fileLabel));
+  }
+
+  return findings;
+}
+
+function validateNotasFiscais(parsed) {
+  const findings = [];
+  const grupos = linkFilhosDeC100(parsed, ['C170', 'C190']);
+
+  grupos.forEach(({ c100, filhos }) => {
+    const indOper = fv(c100, 2);
+    const dtDoc = fv(c100, 10);
+    const dtES = fv(c100, 11);
+    const vlMerc = parseSpedNumber(fv(c100, 16));
+
+    if (dtDoc && !isDataValida(dtDoc)) {
+      findings.push(mkFinding('erro', 'Data de emissão do documento inválida', `DT_DOC ("${dtDoc}") do documento fiscal (série ${fv(c100,7)}, número ${fv(c100,8)}) não é uma data válida.`, c100, parsed.fileLabel));
+    }
+    if (dtES && !isDataValida(dtES)) {
+      findings.push(mkFinding('erro', 'Data de entrada/saída inválida', `DT_E_S ("${dtES}") do documento fiscal (série ${fv(c100,7)}, número ${fv(c100,8)}) não é uma data válida.`, c100, parsed.fileLabel));
+    }
+
+    let somaItens = 0;
+    let temItemComCfop = false;
+
+    filhos.C170.forEach(item => {
+      const cfop = fv(item, 11);
+      const cstIcms = fv(item, 10);
+      const cstPis = fv(item, 25);
+      const cstCofins = fv(item, 31);
+      const vlItem = parseSpedNumber(fv(item, 7));
+
+      if (cfop) {
+        temItemComCfop = true;
+        if (!isCfopValido(cfop)) {
+          findings.push(mkFinding('erro', 'CFOP inválido', `O item ${fv(item,2)} usa CFOP "${cfop}", fora do formato/faixa válida (1000-3999 entrada, 5000-7999 saída).`, item, parsed.fileLabel));
+        } else {
+          const primeiroDigito = cfop[0];
+          const esperaEntrada = ['1','2','3'].includes(primeiroDigito);
+          const esperaSaida = ['5','6','7'].includes(primeiroDigito);
+          if (indOper === '0' && esperaSaida) {
+            findings.push(mkFinding('erro', 'CFOP de saída em documento de entrada', `O documento tem IND_OPER=0 (entrada), mas o item ${fv(item,2)} usa CFOP "${cfop}" (faixa de saída).`, item, parsed.fileLabel));
+          } else if (indOper === '1' && esperaEntrada) {
+            findings.push(mkFinding('erro', 'CFOP de entrada em documento de saída', `O documento tem IND_OPER=1 (saída), mas o item ${fv(item,2)} usa CFOP "${cfop}" (faixa de entrada).`, item, parsed.fileLabel));
+          }
+        }
+      }
+
+      if (cstIcms && !isCstIcmsOuCsosnValido(cstIcms)) {
+        findings.push(mkFinding('aviso', 'CST/CSOSN do ICMS não reconhecido', `O item ${fv(item,2)} usa o código "${cstIcms}" no campo CST_ICMS, que não corresponde a nenhuma combinação conhecida de origem+tributação nem a um CSOSN válido do Simples Nacional. Pode ser um código legítimo não coberto por esta verificação — confirme antes de considerar erro.`, item, parsed.fileLabel));
+      }
+      if (cstPis && !CST_PISCOFINS_VALIDOS.includes(cstPis)) {
+        findings.push(mkFinding('aviso', 'CST do PIS não reconhecido', `O item ${fv(item,2)} usa o código "${cstPis}" no campo CST_PIS, fora da tabela de códigos oficiais conhecida.`, item, parsed.fileLabel));
+      }
+      if (cstCofins && !CST_PISCOFINS_VALIDOS.includes(cstCofins)) {
+        findings.push(mkFinding('aviso', 'CST da COFINS não reconhecido', `O item ${fv(item,2)} usa o código "${cstCofins}" no campo CST_COFINS, fora da tabela de códigos oficiais conhecida.`, item, parsed.fileLabel));
+      }
+      if (vlItem !== null) somaItens += vlItem;
+    });
+
+    if (vlMerc !== null && temItemComCfop && !approxEqual(somaItens, vlMerc, 0.05)) {
+      findings.push(mkFinding('aviso', 'Soma dos itens não bate com o valor de mercadorias do documento', `A soma dos VL_ITEM dos itens (${somaItens.toFixed(2)}) é diferente do VL_MERC declarado no C100 (${vlMerc.toFixed(2)}). Pode ser esperado em alguns casos (ex. documento com apenas serviços) — confirme.`, c100, parsed.fileLabel));
+    }
+
+    // C190: não pode repetir combinação CST_ICMS+CFOP+ALIQ_ICMS no mesmo documento
+    const combinacoes = new Set();
+    filhos.C190.forEach(c190 => {
+      const chave = fv(c190, 2) + '|' + fv(c190, 3) + '|' + fv(c190, 4);
+      if (combinacoes.has(chave)) {
+        findings.push(mkFinding('erro', 'Combinação CST+CFOP+alíquota repetida em C190', `A combinação CST_ICMS/CFOP/ALIQ_ICMS (${chave.replace(/\|/g,' / ')}) aparece mais de uma vez nos registros C190 do mesmo documento fiscal — o leiaute exige uma linha por combinação.`, c190, parsed.fileLabel));
+      }
+      combinacoes.add(chave);
+    });
+  });
+
+  return findings;
+}
+
+function validateApuracaoContribuicoes(parsed) {
+  const findings = [];
+
+  (parsed.byReg.get('M210') || []).forEach(m210 => {
+    const bc = parseSpedNumber(fv(m210, 4));
+    const ajAcresBc = parseSpedNumber(fv(m210, 5));
+    const ajReducBc = parseSpedNumber(fv(m210, 6));
+    const bcAjus = parseSpedNumber(fv(m210, 7));
+    if ([bc, ajAcresBc, ajReducBc, bcAjus].every(v => v !== null)) {
+      const esperado = bc + ajAcresBc - ajReducBc;
+      if (!approxEqual(esperado, bcAjus)) {
+        findings.push(mkFinding('erro', 'Base de cálculo ajustada (M210) não confere', `VL_BC_CONT_AJUS declarado é ${bcAjus.toFixed(2)}, mas VL_BC_CONT + ajustes resulta em ${esperado.toFixed(2)} (COD_CONT ${fv(m210,2)}).`, m210, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: 'M210', index: 6, value: fmtSped(esperado), matchField: { index: 1, value: fv(m210, 2) } }
+        }));
+      }
+    }
+
+    const apur = parseSpedNumber(fv(m210, 11));
+    const ajAcres = parseSpedNumber(fv(m210, 12));
+    const ajReduc = parseSpedNumber(fv(m210, 13));
+    const diferir = parseSpedNumber(fv(m210, 14));
+    const diferAnt = parseSpedNumber(fv(m210, 15));
+    const contPer = parseSpedNumber(fv(m210, 16));
+    if ([apur, ajAcres, ajReduc, diferir, diferAnt, contPer].every(v => v !== null)) {
+      const esperado = apur + ajAcres - ajReduc - diferir + diferAnt;
+      if (!approxEqual(esperado, contPer)) {
+        findings.push(mkFinding('erro', 'Valor da contribuição do período (M210) não confere', `VL_CONT_PER declarado é ${contPer.toFixed(2)}, mas a fórmula do leiaute (apurado + ajustes − diferimento) resulta em ${esperado.toFixed(2)} (COD_CONT ${fv(m210,2)}).`, m210, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: 'M210', index: 15, value: fmtSped(esperado), matchField: { index: 1, value: fv(m210, 2) } }
+        }));
+      }
+    }
+  });
+
+  (parsed.byReg.get('M200') || []).forEach(m200 => {
+    const nc = { per: parseSpedNumber(fv(m200,2)), cred: parseSpedNumber(fv(m200,3)), credAnt: parseSpedNumber(fv(m200,4)), dev: parseSpedNumber(fv(m200,5)), ret: parseSpedNumber(fv(m200,6)), outDed: parseSpedNumber(fv(m200,7)), rec: parseSpedNumber(fv(m200,8)) };
+    const cum = { per: parseSpedNumber(fv(m200,9)), ret: parseSpedNumber(fv(m200,10)), outDed: parseSpedNumber(fv(m200,11)), rec: parseSpedNumber(fv(m200,12)) };
+    const totRec = parseSpedNumber(fv(m200,13));
+
+    if ([nc.per, nc.cred, nc.credAnt, nc.dev].every(v => v !== null)) {
+      const esperado = Math.max(0, nc.per - nc.cred - nc.credAnt);
+      if (!approxEqual(esperado, nc.dev)) {
+        findings.push(mkFinding('erro', 'Contribuição não-cumulativa devida (M200) não confere', `VL_TOT_CONT_NC_DEV declarado é ${nc.dev.toFixed(2)}, mas o cálculo (apurado − créditos) resulta em ${esperado.toFixed(2)}.`, m200, parsed.fileLabel));
+      }
+    }
+    if ([nc.dev, nc.ret, nc.outDed, nc.rec].every(v => v !== null)) {
+      const esperado = nc.dev - nc.ret - nc.outDed;
+      if (!approxEqual(esperado, nc.rec)) {
+        findings.push(mkFinding('erro', 'Contribuição não-cumulativa a recolher (M200) não confere', `VL_CONT_NC_REC declarado é ${nc.rec.toFixed(2)}, mas o cálculo resulta em ${esperado.toFixed(2)}.`, m200, parsed.fileLabel));
+      }
+    }
+    if ([cum.per, cum.ret, cum.outDed, cum.rec].every(v => v !== null)) {
+      const esperado = cum.per - cum.ret - cum.outDed;
+      if (!approxEqual(esperado, cum.rec)) {
+        findings.push(mkFinding('erro', 'Contribuição cumulativa a recolher (M200) não confere', `VL_CONT_CUM_REC declarado é ${cum.rec.toFixed(2)}, mas o cálculo resulta em ${esperado.toFixed(2)}.`, m200, parsed.fileLabel));
+      }
+    }
+    if ([nc.rec, cum.rec, totRec].every(v => v !== null)) {
+      const esperado = nc.rec + cum.rec;
+      if (!approxEqual(esperado, totRec)) {
+        findings.push(mkFinding('erro', 'Total da contribuição a recolher (M200) não confere', `VL_TOT_CONT_REC declarado é ${totRec.toFixed(2)}, mas a soma do recolhimento não-cumulativo e cumulativo resulta em ${esperado.toFixed(2)}.`, m200, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: 'M200', index: 12, value: fmtSped(esperado) }
+        }));
+      }
+    }
+  });
+
+  return findings;
+}
+
+function validateApuracaoIcms(parsed) {
+  const findings = [];
+  (parsed.byReg.get('E110') || []).forEach(e110 => {
+    const sldApurado = parseSpedNumber(fv(e110, 11));
+    const totDed = parseSpedNumber(fv(e110, 12));
+    const recolher = parseSpedNumber(fv(e110, 13));
+    const credorTransportar = parseSpedNumber(fv(e110, 14));
+    if ([sldApurado, totDed, recolher, credorTransportar].every(v => v !== null)) {
+      const diferenca = sldApurado - totDed;
+      const esperadoRecolher = diferenca >= 0 ? diferenca : 0;
+      const esperadoCredor = diferenca < 0 ? Math.abs(diferenca) : 0;
+      if (!approxEqual(esperadoRecolher, recolher)) {
+        findings.push(mkFinding('erro', 'ICMS a recolher (E110) não confere', `VL_ICMS_RECOLHER declarado é ${recolher.toFixed(2)}, mas VL_SLD_APURADO − VL_TOT_DED resulta em ${esperadoRecolher.toFixed(2)}.`, e110, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: 'E110', index: 12, value: fmtSped(esperadoRecolher) }
+        }));
+      }
+      if (!approxEqual(esperadoCredor, credorTransportar)) {
+        findings.push(mkFinding('erro', 'Saldo credor a transportar (E110) não confere', `VL_SLD_CREDOR_TRANSPORTAR declarado é ${credorTransportar.toFixed(2)}, mas o cálculo resulta em ${esperadoCredor.toFixed(2)}.`, e110, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: 'E110', index: 13, value: fmtSped(esperadoCredor) }
+        }));
+      }
+    }
+  });
+  return findings;
+}
+
+function validateRecordFields(parsed, fileType) {
+  return [
+    ...validateRegistro0000(parsed, fileType),
+    ...validateNotasFiscais(parsed),
+    ...(fileType === 'contrib' ? validateApuracaoContribuicoes(parsed) : []),
+    ...(fileType === 'icms' ? validateApuracaoIcms(parsed) : [])
+  ];
+}
+
+function crossValidateNotas(icms, contrib) {
+  const findings = [];
+  const contribPorChave = new Map();
+  (contrib.byReg.get('C100') || []).forEach(l => {
+    const chave = fv(l, 9);
+    if (chave && /^\d{44}$/.test(chave)) contribPorChave.set(chave, l);
+  });
+  (icms.byReg.get('C100') || []).forEach(l => {
+    const chave = fv(l, 9);
+    if (!chave || !/^\d{44}$/.test(chave)) return;
+    const outro = contribPorChave.get(chave);
+    if (!outro) return;
+    const vlIcms = parseSpedNumber(fv(l, 12));
+    const vlContrib = parseSpedNumber(fv(outro, 12));
+    if (vlIcms !== null && vlContrib !== null && !approxEqual(vlIcms, vlContrib)) {
+      findings.push(mkFinding('erro', 'Valor do documento divergente entre os dois SPEDs', `A NF-e de chave ${chave} está com VL_DOC = ${vlIcms.toFixed(2)} no EFD ICMS/IPI, mas VL_DOC = ${vlContrib.toFixed(2)} no EFD Contribuições. O mesmo documento deveria ter o mesmo valor total nos dois arquivos.`, l, icms.fileLabel));
+      findings.push(mkFinding('erro', 'Valor do documento divergente entre os dois SPEDs', `A NF-e de chave ${chave} está com VL_DOC = ${vlContrib.toFixed(2)} no EFD Contribuições, mas VL_DOC = ${vlIcms.toFixed(2)} no EFD ICMS/IPI. O mesmo documento deveria ter o mesmo valor total nos dois arquivos.`, outro, contrib.fileLabel));
+    }
+  });
+  return findings;
+}
+
+/* ══════════════════════════════════════════════════════════════
    ESTADO DA APLICAÇÃO
    ══════════════════════════════════════════════════════════════ */
 
@@ -644,7 +931,10 @@ async function runAnalysis() {
     if (state[key].file) {
       const text = await readFileAsText(state[key].file);
       state[key].parsed = parseSped(text, key === 'icms' ? 'EFD ICMS/IPI' : 'EFD Contribuições');
-      state[key].findings = validateStructure(state[key].parsed);
+      state[key].findings = [
+        ...validateStructure(state[key].parsed),
+        ...validateRecordFields(state[key].parsed, key)
+      ];
     }
   }
 
@@ -685,6 +975,8 @@ function crossValidate(icms, contrib) {
       findings.push(mkFinding('aviso', 'Período divergente entre os arquivos', `O período do EFD ICMS/IPI (${iniIcms} a ${fimIcms}) parece diferente do período do EFD Contribuições (${iniContrib} a ${fimContrib}). Confirme se os dois arquivos são do mesmo mês de apuração.`, icms0000, icms.fileLabel));
     }
   }
+
+  findings.push(...crossValidateNotas(icms, contrib));
 
   return findings;
 }
@@ -779,14 +1071,9 @@ function applyFixes(parsed, findings) {
 
   findings.filter(f => f.fix && f.fixEnabled).forEach(f => {
     const fix = f.fix;
-    let targets = [];
-    if (fix.occurrence !== undefined || fix.matchField === undefined) {
-      const occurrences = parsed.byReg.get(fix.reg) || [];
-      if (fix.matchField) {
-        targets = occurrences.filter(l => l.fields[fix.matchField.index] === fix.matchField.value);
-      } else {
-        targets = occurrences;
-      }
+    let targets = parsed.byReg.get(fix.reg) || [];
+    if (fix.matchField) {
+      targets = targets.filter(l => l.fields[fix.matchField.index] === fix.matchField.value);
     }
     targets.forEach(line => {
       const fields = line.raw.split('|');
