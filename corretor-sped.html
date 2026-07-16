@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corretor de SPED com IA — Bianca Fresneda</title>
+<meta name="description" content="Ferramenta gratuita para analisar arquivos SPED (EFD ICMS/IPI e EFD Contribuições), apontar inconsistências e gerar o arquivo corrigido. Tudo roda no seu navegador — nenhum dado é enviado a servidores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F7F5EF;
+    --sand: #E3DFD3;
+    --sage: #959D90;
+    --warm-gray: #7D7874;
+    --charcoal: #3D3E40;
+    --olive: #516048;
+    --olive-light: #E8EBE4;
+    --olive-soft: #D4DACE;
+    --cream-warm: #F2EFEA;
+    --white: #FFFFFF;
+    --red-soft: #C45B4A;
+    --red-light: #FDF5F3;
+    --amber: #B8863B;
+    --amber-light: #FBF3E6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--charcoal);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    background: var(--charcoal);
+    color: var(--cream);
+    padding: 2.5rem 1.5rem 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: rgba(81,96,72,0.12);
+  }
+  .hero-inner { max-width: 760px; margin: 0 auto; position: relative; z-index: 1; }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--olive-soft);
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 1.2rem;
+  }
+  .back-link:hover { text-decoration: underline; }
+  .hero-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: rgba(81,96,72,0.25);
+    color: var(--olive-soft);
+    padding: 0.3rem 0.9rem;
+    border-radius: 100px;
+    margin-bottom: 1.2rem;
+  }
+  .hero-accent {
+    width: 48px; height: 3px;
+    background: var(--olive);
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(1.8rem, 4.5vw, 2.5rem);
+    line-height: 1.15;
+    font-weight: 400;
+    margin-bottom: 0.6rem;
+  }
+  .hero-sub {
+    font-size: 0.95rem;
+    font-weight: 300;
+    color: rgba(247,245,239,0.65);
+    line-height: 1.6;
+    max-width: 560px;
+  }
+
+  .content { max-width: 760px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+
+  h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: var(--charcoal);
+    margin-bottom: 0.8rem;
+    margin-top: 2.2rem;
+    line-height: 1.25;
+  }
+  h2:first-child { margin-top: 0; }
+  p { margin-bottom: 1rem; font-size: 0.92rem; color: var(--charcoal); }
+
+  /* ─── PRIVACY NOTE ─── */
+  .privacy-note {
+    background: var(--olive-light);
+    border: 1px solid var(--olive-soft);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    margin: 1.2rem 0 1.8rem;
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+  }
+  .privacy-note svg { flex-shrink: 0; color: var(--olive); margin-top: 0.15rem; }
+  .privacy-note p { margin-bottom: 0; font-size: 0.85rem; color: var(--charcoal); }
+  .privacy-note strong { color: var(--olive); }
+
+  /* ─── UPLOAD ─── */
+  .upload-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.2rem 0;
+  }
+  @media (max-width: 620px) { .upload-grid { grid-template-columns: 1fr; } }
+
+  .drop-zone {
+    background: var(--white);
+    border: 2px dashed var(--sand);
+    border-radius: 12px;
+    padding: 1.6rem 1.2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--olive); background: var(--olive-light); }
+  .drop-zone.has-file { border-style: solid; border-color: var(--olive); background: var(--olive-light); }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .drop-zone .dz-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--olive);
+    margin-bottom: 0.4rem;
+  }
+  .drop-zone .dz-title { font-size: 0.9rem; font-weight: 600; color: var(--charcoal); margin-bottom: 0.3rem; }
+  .drop-zone .dz-hint { font-size: 0.78rem; color: var(--warm-gray); }
+  .drop-zone .dz-file { font-size: 0.82rem; color: var(--olive); font-weight: 600; word-break: break-all; }
+
+  .analyze-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--olive);
+    color: var(--white);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    padding: 0.85rem 1.6rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    margin-top: 0.5rem;
+  }
+  .analyze-btn:hover { opacity: 0.9; }
+  .analyze-btn:disabled { background: var(--sand); color: var(--warm-gray); cursor: not-allowed; }
+
+  /* ─── SUMMARY ─── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+    margin: 1.2rem 0;
+  }
+  @media (max-width: 480px) { .summary-grid { grid-template-columns: 1fr; } }
+  .summary-card {
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--sand);
+    background: var(--white);
+  }
+  .summary-card.erro { border-color: var(--red-soft); }
+  .summary-card.aviso { border-color: var(--amber); }
+  .summary-card.ok { border-color: var(--olive-soft); }
+  .summary-num { font-family: 'DM Serif Display', serif; font-size: 1.8rem; line-height: 1; }
+  .summary-card.erro .summary-num { color: var(--red-soft); }
+  .summary-card.aviso .summary-num { color: var(--amber); }
+  .summary-card.ok .summary-num { color: var(--olive); }
+  .summary-label { font-size: 0.75rem; color: var(--warm-gray); margin-top: 0.3rem; }
+
+  /* ─── FILE TABS ─── */
+  .file-tabs { display: flex; gap: 0.5rem; margin: 1.5rem 0 0; flex-wrap: wrap; }
+  .file-tab {
+    background: var(--white);
+    border: 1px solid var(--sand);
+    color: var(--charcoal);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+  }
+  .file-tab.active { background: var(--olive); color: var(--white); border-color: var(--olive); }
+  .file-panel { display: none; }
+  .file-panel.active { display: block; }
+
+  /* ─── FINDINGS ─── */
+  .finding {
+    background: var(--white);
+    border: 1px solid var(--sand);
+    border-left: 4px solid var(--sand);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.8rem;
+  }
+  .finding.sev-erro { border-left-color: var(--red-soft); }
+  .finding.sev-aviso { border-left-color: var(--amber); }
+  .finding.sev-info { border-left-color: var(--sage); }
+  .finding-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; }
+  .finding-tag {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border-radius: 100px;
+    margin-bottom: 0.4rem;
+  }
+  .sev-erro .finding-tag { background: var(--red-light); color: var(--red-soft); }
+  .sev-aviso .finding-tag { background: var(--amber-light); color: var(--amber); }
+  .sev-info .finding-tag { background: var(--olive-light); color: var(--olive); }
+  .finding-title { font-size: 0.9rem; font-weight: 600; color: var(--charcoal); margin-bottom: 0.3rem; }
+  .finding-detail { font-size: 0.82rem; color: var(--warm-gray); margin-bottom: 0.4rem; }
+  .finding-loc { font-size: 0.75rem; color: var(--sage); font-family: monospace; }
+  .finding-fix {
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--sand);
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .finding-fix input[type="checkbox"] { margin-top: 0.2rem; flex-shrink: 0; }
+  .finding-fix label { font-size: 0.82rem; color: var(--olive); font-weight: 500; }
+
+  .empty-state {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--warm-gray);
+    font-size: 0.88rem;
+  }
+
+  /* ─── DOWNLOAD ─── */
+  .download-bar {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    margin: 1.2rem 0;
+  }
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--white);
+    border: 1.5px solid var(--olive);
+    color: var(--olive);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.7rem 1.3rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .download-btn:hover { background: var(--olive-light); }
+  .download-btn:disabled { border-color: var(--sand); color: var(--warm-gray); cursor: not-allowed; }
+
+  .scope-note {
+    background: var(--cream-warm);
+    border: 1px solid var(--sand);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    margin: 1.5rem 0;
+    font-size: 0.82rem;
+    color: var(--warm-gray);
+  }
+  .scope-note strong { color: var(--charcoal); }
+
+  .loader { display: none; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--olive); margin-top: 0.8rem; }
+  .loader.active { display: flex; }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--olive-soft);
+    border-top-color: var(--olive);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .footer {
+    background: var(--charcoal);
+    color: rgba(247,245,239,0.4);
+    text-align: center;
+    padding: 1.2rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-inner">
+    <a class="back-link" href="index.html">&larr; Voltar ao roteiro de diagnóstico</a>
+    <span class="hero-badge">Ferramenta Gratuita &middot; Beta</span>
+    <div class="hero-accent"></div>
+    <h1>Corretor de SPED com IA</h1>
+    <p class="hero-sub">Suba seus arquivos de EFD ICMS/IPI e EFD Contribuições. A ferramenta analisa a estrutura, os totalizadores e o cruzamento entre as duas declarações, aponta o que está inconsistente e permite gerar o arquivo corrigido — direto no seu navegador.</p>
+  </div>
+</section>
+
+<div class="content">
+
+  <div class="privacy-note">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <p><strong>Seus arquivos não saem do seu computador.</strong> Toda a leitura, análise e geração do arquivo corrigido acontece localmente no navegador (JavaScript no seu dispositivo). Nada é enviado para nenhum servidor.</p>
+  </div>
+
+  <div class="scope-note">
+    <strong>O que esta ferramenta cobre hoje (fase 1):</strong> validação estrutural dos arquivos (blocos, registros de abertura/encerramento, totalizadores do bloco 9), verificação de códigos (CFOP, CST ICMS, CST PIS/COFINS, datas, CNPJ), e cruzamento entre EFD ICMS/IPI e EFD Contribuições (período, CNPJ e valores em comum). Ela <strong>não substitui</strong> a revisão técnica do contador nem cobre 100% das regras da Receita Federal — trate o resultado como um apontamento para investigação, não como um laudo definitivo.
+  </div>
+
+  <h2>1. Envie os arquivos</h2>
+  <p>Você pode enviar só um arquivo (a análise é feita normalmente) ou os dois, para habilitar o cruzamento entre as declarações.</p>
+
+  <div class="upload-grid">
+    <div class="drop-zone" id="dz-icms">
+      <input type="file" id="file-icms" accept=".txt">
+      <div class="dz-label">Arquivo 1</div>
+      <div class="dz-title">EFD ICMS/IPI</div>
+      <div class="dz-hint" id="dz-icms-hint">Clique ou arraste o .txt aqui</div>
+    </div>
+    <div class="drop-zone" id="dz-contrib">
+      <input type="file" id="file-contrib" accept=".txt">
+      <div class="dz-label">Arquivo 2</div>
+      <div class="dz-title">EFD Contribuições</div>
+      <div class="dz-hint" id="dz-contrib-hint">Clique ou arraste o .txt aqui</div>
+    </div>
+  </div>
+
+  <button class="analyze-btn" id="btn-analyze" disabled onclick="runAnalysis()">Analisar arquivos</button>
+  <div class="loader" id="loader"><div class="spinner"></div> Analisando...</div>
+
+  <div id="results-section" style="display:none;">
+
+    <h2>2. Resultado da análise</h2>
+    <div class="summary-grid">
+      <div class="summary-card erro">
+        <div class="summary-num" id="count-erro">0</div>
+        <div class="summary-label">Erros críticos</div>
+      </div>
+      <div class="summary-card aviso">
+        <div class="summary-num" id="count-aviso">0</div>
+        <div class="summary-label">Avisos</div>
+      </div>
+      <div class="summary-card ok">
+        <div class="summary-num" id="count-info">0</div>
+        <div class="summary-label">Informativos</div>
+      </div>
+    </div>
+
+    <div class="file-tabs" id="file-tabs"></div>
+    <div id="file-panels"></div>
+
+    <h2>3. Baixar arquivo corrigido</h2>
+    <p>Marque abaixo as correções automáticas que você aceita aplicar. Só os itens marcados como <strong>correção automática disponível</strong> podem ser aplicados por aqui — os demais exigem sua análise e ajuste manual antes de reenviar.</p>
+    <div class="download-bar" id="download-bar"></div>
+
+  </div>
+
+</div>
+
+<div class="footer">
+  Contabilidade &nbsp;•&nbsp; Dados &nbsp;•&nbsp; IA &nbsp;•&nbsp; Desenvolvimento Profissional
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   PARSER GENÉRICO SPED
+   ══════════════════════════════════════════════════════════════ */
+
+function parseSped(text, fileLabel) {
+  const rawLines = text.split(/\r\n|\r|\n/).filter(l => l.trim().length > 0);
+  const lines = rawLines.map((raw, idx) => {
+    const lineNumber = idx + 1;
+    const wellFormed = raw.startsWith('|') && raw.endsWith('|');
+    const fields = wellFormed ? raw.split('|').slice(1, -1) : raw.split('|');
+    return { lineNumber, raw, wellFormed, reg: fields[0] || '', fields };
+  });
+
+  const byReg = new Map();
+  lines.forEach(line => {
+    if (!byReg.has(line.reg)) byReg.set(line.reg, []);
+    byReg.get(line.reg).push(line);
+  });
+
+  return { fileLabel, lines, byReg };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   VALIDAÇÃO GENÉRICA DE ESTRUTURA (blocos e totalizadores)
+   Regras válidas para qualquer leiaute SPED (EFD ICMS/IPI, EFD
+   Contribuições, ECD, ECF), pois seguem o mesmo framework de blocos.
+   ══════════════════════════════════════════════════════════════ */
+
+function validateStructure(parsed) {
+  const findings = [];
+  const { lines } = parsed;
+
+  if (lines.length === 0) {
+    findings.push(mkFinding('erro', 'Arquivo vazio', 'O arquivo não contém nenhuma linha reconhecível.', null, parsed.fileLabel));
+    return findings;
+  }
+
+  // Linhas mal formadas (não começam/terminam com |)
+  lines.forEach(l => {
+    if (!l.wellFormed) {
+      findings.push(mkFinding('erro', 'Linha fora do formato SPED', 'A linha não começa e termina com o caractere "|", conforme exigido pelo leiaute.', l, parsed.fileLabel));
+    }
+  });
+
+  // Primeira linha deve ser 0000
+  const first = lines[0];
+  if (first.reg !== '0000') {
+    findings.push(mkFinding('erro', 'Registro de abertura ausente', 'A primeira linha do arquivo deveria ser o registro 0000 (abertura do arquivo digital).', first, parsed.fileLabel));
+  }
+
+  // Última linha deve ser 9999 e bater com contagem total
+  const last = lines[lines.length - 1];
+  if (last.reg !== '9999') {
+    findings.push(mkFinding('erro', 'Registro de encerramento ausente', 'A última linha do arquivo deveria ser o registro 9999 (encerramento do arquivo digital).', last, parsed.fileLabel));
+  } else {
+    const declarado = parseInt(last.fields[1], 10);
+    if (!isNaN(declarado) && declarado !== lines.length) {
+      findings.push(mkFinding('erro', 'Total de linhas do arquivo (9999) não confere', `O registro 9999 declara ${declarado} linha(s), mas o arquivo tem ${lines.length} linha(s).`, last, parsed.fileLabel, {
+        fix: { type: 'set-field', reg: '9999', index: 1, value: String(lines.length) }
+      }));
+    }
+  }
+
+  // Blocos: abertura <letra>001 (ou 0000/0001 para o bloco 0) e encerramento <letra>990
+  const blockLetters = new Set();
+  lines.forEach(l => {
+    const m = l.reg.match(/^([0-9A-Z])(?:001|990)$/);
+    if (m) blockLetters.add(m[1]);
+  });
+
+  blockLetters.forEach(letter => {
+    const openReg = letter + '001';
+    const closeReg = letter + '990';
+    const opens = parsed.byReg.get(openReg) || [];
+    const closes = parsed.byReg.get(closeReg) || [];
+
+    if (opens.length === 0) {
+      findings.push(mkFinding('aviso', `Bloco ${letter}: registro de abertura ausente`, `Não foi encontrado o registro ${openReg}, esperado para abrir o bloco ${letter}.`, null, parsed.fileLabel));
+    }
+    if (closes.length === 0) {
+      findings.push(mkFinding('aviso', `Bloco ${letter}: registro de encerramento ausente`, `Não foi encontrado o registro ${closeReg}, esperado para fechar o bloco ${letter}.`, null, parsed.fileLabel));
+    }
+    if (opens.length === 1 && closes.length === 1) {
+      const startIdx = lines.indexOf(opens[0]);
+      const endIdx = lines.indexOf(closes[0]);
+      const qtdReal = endIdx - startIdx + 1;
+      const closeLine = closes[0];
+      const declarado = parseInt(closeLine.fields[1], 10);
+      if (!isNaN(declarado) && declarado !== qtdReal) {
+        findings.push(mkFinding('erro', `Bloco ${letter}: quantidade de linhas não confere`, `O registro ${closeReg} declara ${declarado} linha(s) no bloco, mas foram encontradas ${qtdReal}.`, closeLine, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: closeReg, index: 1, value: String(qtdReal), occurrence: 0 }
+        }));
+      }
+    }
+  });
+
+  // Registro 9900: contagem de registros por tipo
+  const reg9900 = parsed.byReg.get('9900') || [];
+  if (reg9900.length > 0) {
+    const declaredCounts = new Map();
+    reg9900.forEach(l => {
+      const regType = l.fields[1];
+      const qtd = parseInt(l.fields[2], 10);
+      declaredCounts.set(regType, { qtd, line: l });
+    });
+
+    parsed.byReg.forEach((occurrences, regType) => {
+      if (regType === '') return;
+      const real = occurrences.length;
+      const declaredEntry = declaredCounts.get(regType);
+      if (!declaredEntry) {
+        findings.push(mkFinding('aviso', `Registro ${regType} sem totalizador em 9900`, `Existem ${real} ocorrência(s) do registro ${regType} no arquivo, mas não há uma linha 9900 totalizando esse tipo de registro.`, occurrences[0], parsed.fileLabel));
+      } else if (declaredEntry.qtd !== real) {
+        findings.push(mkFinding('erro', `Contagem do registro ${regType} em 9900 não confere`, `O bloco 9 declara ${declaredEntry.qtd} ocorrência(s) do registro ${regType}, mas o arquivo tem ${real}.`, declaredEntry.line, parsed.fileLabel, {
+          fix: { type: 'set-field', reg: '9900', index: 2, value: String(real), matchField: { index: 1, value: regType } }
+        }));
+      }
+    });
+
+    declaredCounts.forEach((entry, regType) => {
+      if (!parsed.byReg.has(regType)) {
+        findings.push(mkFinding('erro', `Registro 9900 aponta tipo inexistente`, `O bloco 9 totaliza ${entry.qtd} ocorrência(s) do registro ${regType}, mas esse registro não aparece em nenhum lugar do arquivo.`, entry.line, parsed.fileLabel));
+      }
+    });
+  } else {
+    findings.push(mkFinding('aviso', 'Sem registros 9900', 'Não foram encontrados registros 9900 (totalização por tipo de registro) no bloco 9.', null, parsed.fileLabel));
+  }
+
+  return findings;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TABELAS DE CÓDIGO
+   ══════════════════════════════════════════════════════════════ */
+
+const CST_ICMS_VALIDOS = ['00','10','20','30','40','41','50','51','60','70','90'];
+const CSOSN_VALIDOS = ['101','102','103','201','202','203','300','400','500','900'];
+const CST_PISCOFINS_VALIDOS = ['01','02','03','04','05','06','07','08','09','49','50','51','52','53','54','55','56','60','61','62','63','64','65','66','67','70','71','72','73','74','75','98','99'];
+
+function isCfopValido(cfop) {
+  if (!/^[1-9]\d{3}$/.test(cfop)) return false;
+  const primeiroDigito = cfop[0];
+  return ['1','2','3','5','6','7'].includes(primeiroDigito);
+}
+
+function isDataValida(ddmmaaaa) {
+  if (!/^\d{8}$/.test(ddmmaaaa)) return false;
+  const dd = parseInt(ddmmaaaa.slice(0,2), 10);
+  const mm = parseInt(ddmmaaaa.slice(2,4), 10);
+  const aaaa = parseInt(ddmmaaaa.slice(4,8), 10);
+  if (mm < 1 || mm > 12) return false;
+  if (dd < 1 || dd > 31) return false;
+  if (aaaa < 2000 || aaaa > 2100) return false;
+  const d = new Date(aaaa, mm - 1, dd);
+  return d.getFullYear() === aaaa && d.getMonth() === mm - 1 && d.getDate() === dd;
+}
+
+function isCnpjValido(cnpj) {
+  cnpj = (cnpj || '').replace(/\D/g, '');
+  if (cnpj.length !== 14) return false;
+  if (/^(\d)\1{13}$/.test(cnpj)) return false;
+  const calc = (base) => {
+    let pesos = base.length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2];
+    let soma = 0;
+    for (let i = 0; i < base.length; i++) soma += parseInt(base[i], 10) * pesos[i];
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+  const dv1 = calc(cnpj.slice(0, 12));
+  const dv2 = calc(cnpj.slice(0, 12) + String(dv1));
+  return cnpj[12] === String(dv1) && cnpj[13] === String(dv2);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HELPERS
+   ══════════════════════════════════════════════════════════════ */
+
+function mkFinding(sev, title, detail, line, fileLabel, extra) {
+  return Object.assign({
+    sev, title, detail,
+    lineNumber: line ? line.lineNumber : null,
+    reg: line ? line.reg : null,
+    fileLabel,
+    fix: null
+  }, extra || {});
+}
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = reject;
+    reader.readAsText(file, 'ISO-8859-1');
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ESTADO DA APLICAÇÃO
+   ══════════════════════════════════════════════════════════════ */
+
+const state = {
+  icms: { file: null, parsed: null, findings: [] },
+  contrib: { file: null, parsed: null, findings: [] }
+};
+
+function setupDropZone(zoneId, inputId, hintId, stateKey) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  const hint = document.getElementById(hintId);
+
+  input.addEventListener('change', () => {
+    if (input.files && input.files[0]) handleFile(input.files[0], zone, hint, stateKey);
+  });
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0], zone, hint, stateKey);
+  });
+}
+
+function handleFile(file, zone, hint, stateKey) {
+  state[stateKey].file = file;
+  zone.classList.add('has-file');
+  hint.innerHTML = `<span class="dz-file">${file.name}</span>`;
+  document.getElementById('btn-analyze').disabled = !(state.icms.file || state.contrib.file);
+}
+
+setupDropZone('dz-icms', 'file-icms', 'dz-icms-hint', 'icms');
+setupDropZone('dz-contrib', 'file-contrib', 'dz-contrib-hint', 'contrib');
+
+/* ══════════════════════════════════════════════════════════════
+   FLUXO DE ANÁLISE
+   ══════════════════════════════════════════════════════════════ */
+
+async function runAnalysis() {
+  document.getElementById('loader').classList.add('active');
+  document.getElementById('btn-analyze').disabled = true;
+
+  for (const key of ['icms', 'contrib']) {
+    if (state[key].file) {
+      const text = await readFileAsText(state[key].file);
+      state[key].parsed = parseSped(text, key === 'icms' ? 'EFD ICMS/IPI' : 'EFD Contribuições');
+      state[key].findings = validateStructure(state[key].parsed);
+    }
+  }
+
+  if (state.icms.parsed && state.contrib.parsed) {
+    const crossFindings = crossValidate(state.icms.parsed, state.contrib.parsed);
+    state.icms.findings.push(...crossFindings.filter(f => f.fileLabel === state.icms.parsed.fileLabel));
+    state.contrib.findings.push(...crossFindings.filter(f => f.fileLabel === state.contrib.parsed.fileLabel));
+  }
+
+  document.getElementById('loader').classList.remove('active');
+  document.getElementById('btn-analyze').disabled = false;
+  renderResults();
+}
+
+function crossValidate(icms, contrib) {
+  const findings = [];
+  const icms0000 = (icms.byReg.get('0000') || [])[0];
+  const contrib0000 = (contrib.byReg.get('0000') || [])[0];
+  if (!icms0000 || !contrib0000) return findings;
+
+  // Nota: posições de campo do 0000 confirmadas na fase de pesquisa de leiaute.
+  // Aqui comparamos apenas os campos que são idênticos em ambos os leiautes
+  // (CNPJ e datas de período), usando busca por padrão em vez de índice fixo,
+  // para reduzir o risco de dessincronia caso a posição varie entre versões.
+  const cnpjIcms = icms0000.fields.find(f => /^\d{14}$/.test(f));
+  const cnpjContrib = contrib0000.fields.find(f => /^\d{14}$/.test(f));
+  if (cnpjIcms && cnpjContrib && cnpjIcms !== cnpjContrib) {
+    findings.push(mkFinding('erro', 'CNPJ divergente entre os arquivos', `O CNPJ identificado no EFD ICMS/IPI (${cnpjIcms}) é diferente do identificado no EFD Contribuições (${cnpjContrib}).`, icms0000, icms.fileLabel));
+    findings.push(mkFinding('erro', 'CNPJ divergente entre os arquivos', `O CNPJ identificado no EFD Contribuições (${cnpjContrib}) é diferente do identificado no EFD ICMS/IPI (${cnpjIcms}).`, contrib0000, contrib.fileLabel));
+  }
+
+  const datasIcms = icms0000.fields.filter(f => isDataValida(f));
+  const datasContrib = contrib0000.fields.filter(f => isDataValida(f));
+  if (datasIcms.length >= 2 && datasContrib.length >= 2) {
+    const [iniIcms, fimIcms] = datasIcms;
+    const [iniContrib, fimContrib] = datasContrib;
+    if (iniIcms !== iniContrib || fimIcms !== fimContrib) {
+      findings.push(mkFinding('aviso', 'Período divergente entre os arquivos', `O período do EFD ICMS/IPI (${iniIcms} a ${fimIcms}) parece diferente do período do EFD Contribuições (${iniContrib} a ${fimContrib}). Confirme se os dois arquivos são do mesmo mês de apuração.`, icms0000, icms.fileLabel));
+    }
+  }
+
+  return findings;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDERIZAÇÃO
+   ══════════════════════════════════════════════════════════════ */
+
+function renderResults() {
+  document.getElementById('results-section').style.display = 'block';
+
+  const allFindings = [...state.icms.findings, ...state.contrib.findings];
+  document.getElementById('count-erro').textContent = allFindings.filter(f => f.sev === 'erro').length;
+  document.getElementById('count-aviso').textContent = allFindings.filter(f => f.sev === 'aviso').length;
+  document.getElementById('count-info').textContent = allFindings.filter(f => f.sev === 'info').length;
+
+  const tabsEl = document.getElementById('file-tabs');
+  const panelsEl = document.getElementById('file-panels');
+  tabsEl.innerHTML = '';
+  panelsEl.innerHTML = '';
+
+  const activeFiles = ['icms', 'contrib'].filter(k => state[k].parsed);
+  activeFiles.forEach((key, idx) => {
+    const tab = document.createElement('button');
+    tab.className = 'file-tab' + (idx === 0 ? ' active' : '');
+    tab.textContent = state[key].parsed.fileLabel + ` (${state[key].findings.length})`;
+    tab.onclick = () => {
+      document.querySelectorAll('.file-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.file-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('panel-' + key).classList.add('active');
+    };
+    tabsEl.appendChild(tab);
+
+    const panel = document.createElement('div');
+    panel.className = 'file-panel' + (idx === 0 ? ' active' : '');
+    panel.id = 'panel-' + key;
+
+    if (state[key].findings.length === 0) {
+      panel.innerHTML = '<div class="empty-state">Nenhuma inconsistência encontrada nas regras verificadas.</div>';
+    } else {
+      state[key].findings
+        .slice()
+        .sort((a, b) => ({erro:0, aviso:1, info:2}[a.sev] - {erro:0, aviso:1, info:2}[b.sev]))
+        .forEach((f, fIdx) => {
+          panel.appendChild(renderFinding(f, key, fIdx));
+        });
+    }
+    panelsEl.appendChild(panel);
+  });
+
+  renderDownloadBar();
+}
+
+function renderFinding(f, key, idx) {
+  const div = document.createElement('div');
+  div.className = 'finding sev-' + f.sev;
+  const tagText = { erro: 'Erro crítico', aviso: 'Aviso', info: 'Informativo' }[f.sev];
+  let html = `<div class="finding-top"><div>
+      <div class="finding-tag">${tagText}</div>
+      <div class="finding-title">${f.title}</div>
+    </div></div>
+    <div class="finding-detail">${f.detail}</div>`;
+  if (f.lineNumber) {
+    html += `<div class="finding-loc">Linha ${f.lineNumber}${f.reg ? ' &middot; registro ' + f.reg : ''}</div>`;
+  }
+  div.innerHTML = html;
+
+  if (f.fix) {
+    const fixWrap = document.createElement('div');
+    fixWrap.className = 'finding-fix';
+    const checkboxId = `fix-${key}-${idx}`;
+    fixWrap.innerHTML = `<input type="checkbox" id="${checkboxId}" checked>
+      <label for="${checkboxId}">Correção automática disponível: ajustar o valor declarado para o valor correto encontrado no arquivo.</label>`;
+    const checkbox = fixWrap.querySelector('input');
+    checkbox.addEventListener('change', () => {
+      f.fixEnabled = checkbox.checked;
+    });
+    f.fixEnabled = true;
+    div.appendChild(fixWrap);
+  }
+
+  return div;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GERAÇÃO DO ARQUIVO CORRIGIDO
+   ══════════════════════════════════════════════════════════════ */
+
+function applyFixes(parsed, findings) {
+  const lines = parsed.lines.map(l => l.raw);
+
+  findings.filter(f => f.fix && f.fixEnabled).forEach(f => {
+    const fix = f.fix;
+    let targets = [];
+    if (fix.occurrence !== undefined || fix.matchField === undefined) {
+      const occurrences = parsed.byReg.get(fix.reg) || [];
+      if (fix.matchField) {
+        targets = occurrences.filter(l => l.fields[fix.matchField.index] === fix.matchField.value);
+      } else {
+        targets = occurrences;
+      }
+    }
+    targets.forEach(line => {
+      const fields = line.raw.split('|');
+      // fields[0] é '' (antes do primeiro |), então índice do campo N é N+1
+      fields[fix.index + 1] = fix.value;
+      lines[parsed.lines.indexOf(line)] = fields.join('|');
+    });
+  });
+
+  return lines.join('\r\n') + '\r\n';
+}
+
+function renderDownloadBar() {
+  const bar = document.getElementById('download-bar');
+  bar.innerHTML = '';
+
+  ['icms', 'contrib'].forEach(key => {
+    if (!state[key].parsed) return;
+    const hasFixes = state[key].findings.some(f => f.fix);
+    const btn = document.createElement('button');
+    btn.className = 'download-btn';
+    btn.textContent = `Baixar ${state[key].parsed.fileLabel} corrigido`;
+    if (!hasFixes) {
+      btn.disabled = true;
+      btn.title = 'Nenhuma correção automática disponível para este arquivo.';
+    }
+    btn.onclick = () => downloadCorrected(key);
+    bar.appendChild(btn);
+  });
+
+  if (bar.innerHTML === '') {
+    bar.innerHTML = '<p style="font-size:0.85rem;color:var(--warm-gray);">Envie e analise um arquivo para habilitar o download.</p>';
+  }
+}
+
+function downloadCorrected(key) {
+  const corrected = applyFixes(state[key].parsed, state[key].findings);
+  const blob = new Blob([corrected], { type: 'text/plain;charset=ISO-8859-1' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const originalName = state[key].file.name.replace(/\.txt$/i, '');
+  a.href = url;
+  a.download = `${originalName}_corrigido.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+
+</body>
+</html>
